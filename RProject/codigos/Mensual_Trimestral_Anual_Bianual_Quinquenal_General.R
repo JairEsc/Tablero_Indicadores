@@ -285,10 +285,12 @@ anual$Indicador |> table() |> sort() |> unique()
 anual$Entidad |> table() |> sort() |> unique()
 anual$Indicador[anual$Indicador=="Producto Interno Bruto (millones de pesos) / Porcentaje de ParticipaciÃ³n (VALORES CONSTANTES)" ]=
   "Producto Interno Bruto (millones de pesos) / Porcentaje de Participación (VALORES CONSTANTES)"
-anual$Indicador[anual$Indicador=="Percepcion sobre Seguridad Publica Inseguro" ]=
-  "Percepción sobre Seguridad Publica Inseguro" 
-anual$Indicador[anual$Indicador=="Percepcion sobre Seguridad Publica Seguro" ]=
+anual$Indicador[anual$Indicador=="Percepción sobre Seguridad Publica Inseguro" ]=
+  "Percepción sobre Seguridad Pública Inseguro" 
+anual$Indicador[anual$Indicador=="Percepción sobre Seguridad Publica Seguro" ]=
   "Percepción sobre Seguridad Publica Seguro"
+anual$Indicador[anual$Indicador=="Inclución financiera" ]=
+  "Inclusión financiera"
 unique(anual$Indicador)[(!(anual$Indicador |> unique() |> 
                                   lapply(\(ind){
                                     ind%in%catalogo_indicadores$Indicador[catalogo_indicadores$Temporalidad=='Anual']
@@ -404,7 +406,7 @@ unir_p_temp=function(temp){
   
   union= dplyr::bind_rows(lista_archivos)
   union=union |> 
-    dplyr::rename(entidad = entidad.federativa) |> 
+    dplyr::mutate(entidad = dplyr::coalesce(entidad,entidad.federativa)) |> 
     dplyr::rename(Tema=tema,Indicador=indicador,Entidad=entidad,link.de.consulta=liga.de.consulta) |> 
     dplyr::relocate(c(Tema,Entidad,Indicador,link.de.consulta),.before = Tema) 
   return(union)
@@ -418,9 +420,12 @@ quinquenal = unir_p_temp(temp)
 quinquenal = quinquenal |> 
   dplyr::mutate(
     link.de.consulta = dplyr::if_else(condition = is.na(link.de.consulta), true = x7, false = link.de.consulta)
-  ) 
+  ) |> 
+  dplyr::mutate(
+    link.de.consulta = dplyr::if_else(condition = is.na(link.de.consulta), true = link, false = link.de.consulta)
+  )
 quinquenal = quinquenal |> 
-  dplyr::select(-x7)
+  dplyr::select(-x7,-link,-entidad.federativa)
 
 names(quinquenal)[5:ncol(quinquenal)] = paste(as.integer(names(quinquenal)[5:ncol(quinquenal)]) |>  as.character()) 
 
@@ -431,6 +436,9 @@ quinquenal = quinquenal |>
 quinquenal = quinquenal |>  dplyr::mutate(
   Entidad = dplyr::case_when(
     Entidad == "Veracuz de Ignacio de la Llave" ~"Veracruz de Ignacio de la Llave",
+    Entidad == "Coahuila de Zaragoza de Zaragoza" ~"Coahuila de Zaragoza",
+    Entidad == "Michoacán de Ocampo de Ocampo" ~"Michoacán de Ocampo",
+    Entidad == "San Luis PotosÍ" ~"San Luis Potosí",
     T ~ Entidad
   )
 )
@@ -439,12 +447,19 @@ quinquenal$Entidad |>  unique()
 quinquenal = quinquenal |> 
   dplyr::mutate(`2010` = `2010` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric(),
                 `2015` = `2015` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric(),
-                `2020` = `2020` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric())
+                `2013` = `2013` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric(),
+                `2020` = `2020` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric(),
+                `2023` = `2023` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric(),
+                `2018` = `2018` |>  gsub(pattern = ",", replacement = "") |> gsub(pattern = "  ", replacement = " ") |>  stringr::str_squish() |>  as.numeric())
 
-quinquenal = quinquenal |> 
-  dplyr::filter(!is.na(`2010`))
+# quinquenal = quinquenal |> 
+#   dplyr::filter(!is.na(`2010`))
 
-quinquenal|> write.csv("Output/quinquenal.csv",fileEncoding = "utf-8",row.names = F)
+quinquenal=quinquenal |> 
+  dplyr::filter(!Indicador%in%c("Índice de Rezago Social Longitudinal","Índice de Rezago Social","Índice de Marginación")) |> 
+  dplyr::select(Tema:link.de.consulta,`2010`,`2013`,`2015`,`2018`,`2020`,`2023`)
+
+quinquenal |> write.csv("../datos/quinquenal.csv",fileEncoding = "utf-8",row.names = F)
 
 
 
